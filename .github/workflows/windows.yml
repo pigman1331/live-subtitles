@@ -43,6 +43,7 @@ jobs:
           cat out/result.json; tail -30 "$LOCALAPPDATA/LiveSubtitles/llama.log" || true
           ./windows/dist/LiveSubtitles/LiveSubtitles.exe --shots out || true
           python -c "import av,wave;c=av.open('t/jfk.wav');r=av.AudioResampler('s16','stereo',48000);d=b''.join(bytes(f.to_ndarray().tobytes()) for p in c.decode(audio=0) for f in r.resample(p));w=wave.open('t/play.wav','wb');w.setnchannels(2);w.setsampwidth(2);w.setframerate(48000);w.writeframes(d);w.close()"
+          pip install -q pycaw && python windows/ci_audio.py t/play.wav || true
           ./windows/dist/LiveSubtitles/LiveSubtitles.exe --looptest out/loop.json t/play.wav || code=1
           echo LOOPTEST; cat out/loop.json
           ls out
