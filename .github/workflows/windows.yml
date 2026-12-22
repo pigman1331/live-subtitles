@@ -34,6 +34,14 @@ jobs:
           ls -la llama
       - run: cd windows && pyinstaller -y live-subtitles.spec
       - uses: LABSN/sound-ci-helpers@v1
+      - name: 測試機允許收音
+        shell: pwsh
+        run: |
+          foreach ($r in 'HKLM:','HKCU:') { foreach ($k in 'microphone','microphone\NonPackaged') {
+            $p = "$r\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\$k"
+            New-Item $p -Force | Out-Null; Set-ItemProperty $p Value Allow } }
+          Restart-Service audiosrv -Force; Start-Sleep 3; Get-Service audiosrv, AudioEndpointBuilder
+          "session $((Get-Process -Id $PID).SessionId) user $env:USERNAME"
       - name: 用打包後的程式實測
         run: |
           B=https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/main
