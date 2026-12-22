@@ -140,7 +140,11 @@ _GHOST = re.compile(
 
 class Recognizer:
     def __init__(self, folder):
+        import faster_whisper.transcribe as ft
         from faster_whisper import WhisperModel
+        from faster_whisper.audio import pad_or_trim
+        # Whisper 預設把每句補到 30 秒才算；句子最長 6 秒，補到 10 秒即可，實測快 3 倍以上且文字相同
+        ft.pad_or_trim = lambda x, length=3000, *, axis=-1: pad_or_trim(x, 1000, axis=axis)
         threads = max(2, min(8, (os.cpu_count() or 4) // 2))
         self.model = WhisperModel(str(folder), device="cpu", compute_type="int8", cpu_threads=threads)
         self.last = None
@@ -253,20 +257,26 @@ class Translator:
             time.sleep(0.3)
         raise RuntimeError("llama-server 逾時")
 
-    def _raw(self, text, target, timeout=20):
-        prompt = f"将以下文本翻译为{TARGETS[target][1]}，注意只需要输出翻译后的结果，不要额外解释：\n\n{text}"
+    def _raw(self, text, target, timeout=20, before=""):
+        if before:  # 帶前文，代名詞與多義字才翻得準
+            prompt = (f"{before}\n参考上面的信息，把下面的文本翻译成{TARGETS[target][1]}，"
+                      f"注意不需要翻译上文，也不要额外解释：\n{text}")
+        else:
+            prompt = f"将以下文本翻译为{TARGETS[target][1]}，注意只需要输出翻译后的结果，不要额外解释：\n\n{text}"
         r = self.http.post(f"http://127.0.0.1:{self.port}/v1/chat/completions", timeout=timeout, json={
             "messages": [{"role": "user", "content": prompt}], "temperature": 0,
             "repeat_penalty": 1.05, "max_tokens": 200})
         r.raise_for_status()
         return r.json()["choices"][0]["message"]["content"].strip()
 
-    def __call__(self, text, src, target):
+    def __call__(self, text, src, target, before=""):
         if src in ("zh", "yue") and target == "zh":
             return self.cc.convert(text)
         if src == target:
             return text
-        out = re.sub(r"\s*\n+\s*", " ", self._raw(text, target))
+        out = re.sub(r"\s*\n+\s*", " ", self._raw(text, target, before=before))
+        if before and len(out) > 3 * len(text) + 40:  # 誤把前文也翻進來時，改用單句重翻
+            out = re.sub(r"\s*\n+\s*", " ", self._raw(text, target))
         if target == "zh":
             out = self.cc.convert(out)
         return out or text
@@ -422,16 +432,18 @@ class Pipeline:
         self.q_mt.put(None)
 
     def _mt_loop(self):
-        n = 0
+        n, prev = 0, []
         while (item := self.q_mt.get()) is not None:
             text, lang, s, e, t0 = item
+            prev = [(e0, p) for e0, p in prev if s - e0 < 15][-2:]  # 隔太久就當作換話題
             n += 1
             self.cb("source", (n, text))
             try:
-                out = self.mt(text, lang, self.cfg["target"])
+                out = self.mt(text, lang, self.cfg["target"], " ".join(p for _, p in prev))
             except Exception as ex:
                 self.cb("error", f"翻譯錯誤：{ex}")
                 out = text
+            prev.append((e, text))
             line = dict(id=n, start=s, end=e, src=text, lang=lang, text=out, delay=round(time.time() - t0, 2))
             self.lines.append(line)
             self.cb("line", line)

@@ -381,7 +381,8 @@ def selftest(wavs, out):
             a = np.concatenate([decode_audio(w), np.zeros(engine.SR * 2, np.float32)])
             pipe.start(capture=False)
             t = time.time()
-            for i in range(0, len(a), 1600):
+            for i in range(0, len(a), 1600):  # 照真實播放速度餵，量到的延遲才準
+                time.sleep(max(0, t + i / engine.SR - time.time()))
                 pipe.seg.feed(a[i:i + 1600])
             pipe.stop()
             res[os.path.basename(w)] = dict(audio_s=round(len(a) / engine.SR, 1), proc_s=round(time.time() - t, 1),
