@@ -1,0 +1,7 @@
+faster-whisper==1.2.1
+PyAudioWPatch==0.2.12.9
+PySide6-Essentials>=6.8,<7
+opencc-python-reimplemented==0.1.7
+soxr>=0.5
+numpy
+requests
