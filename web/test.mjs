@@ -7,18 +7,18 @@ const srv = http.createServer((q, r) => {
   let p = path.join('../docs', decodeURIComponent(q.url.split('?')[0])); if (p.endsWith('/')) p += 'index.html';
   fs.readFile(p, (e, d) => e ? r.writeHead(404).end() : r.writeHead(200, { 'content-type': types[p.split('.').pop()] || 'application/octet-stream' }).end(d));
 }).listen(8123);
-const b = await pw[name].launch();
-const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, ...(name === 'webkit' ? { userAgent: pw.devices['iPhone 15'].userAgent } : {}) });
+const ctx = await pw[name].launchPersistentContext(`/tmp/p-${name}`, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, ...(name === 'webkit' ? { userAgent: pw.devices['iPhone 15'].userAgent } : {}) });
 const page = await ctx.newPage(); const log = [];
 page.on('console', (m) => log.push(m.text())); page.on('pageerror', (e) => log.push('PAGEERROR ' + e.message));
 await page.goto('http://localhost:8123/'); await page.waitForTimeout(3000);
+if (process.env.MT) await page.selectOption('#mt', process.env.MT);
 const res = { isolated: await page.evaluate(() => crossOriginIsolated) };
 await page.screenshot({ path: `${out}/${name}-home.png` });
 for (const c of clips) {
   const t = Date.now();
   await page.setInputFiles('#file', c);
-  await page.waitForFunction(() => /字幕完成/.test(document.getElementById('status').textContent) || document.getElementById('status').classList.contains('bad'), null, { timeout: 600000 }).catch((e) => log.push(String(e)));
-  const r = { s: (Date.now() - t) / 1000, status: await page.textContent('#status'), engine: await page.evaluate(() => document.documentElement.dataset.engine) };
+  await page.waitForFunction(() => /字幕完成/.test(document.getElementById('status').textContent) || document.getElementById('status').classList.contains('bad'), null, { timeout: 420000 }).catch((e) => log.push(String(e)));
+  const r = { s: (Date.now() - t) / 1000, status: await page.textContent('#status') };
   if (await page.isEnabled('#srt')) {
     const d = page.waitForEvent('download', { timeout: 5000 }).catch(() => null);
     await page.click('#srt'); const f = await d; if (f) r.srt = fs.readFileSync(await f.path(), 'utf8');
@@ -30,5 +30,5 @@ for (const c of clips) {
 }
 res.log = log.slice(-15);
 fs.writeFileSync(`${out}/${name}.json`, JSON.stringify(res, null, 1)); console.log(JSON.stringify(res, null, 1));
-await b.close(); srv.close();
+await ctx.close(); srv.close();
 process.exit(Object.values(res).some((r) => r?.srt || /完成，共 [1-9]/.test(r?.status)) ? 0 : 1);

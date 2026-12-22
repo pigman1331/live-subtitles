@@ -4,13 +4,13 @@ import * as OpenCC from 'opencc-js/cn2t';
 
 const toTW = OpenCC.Converter({ from: 'cn', to: 'twp' });
 const GHOST = /(thanks? (you )?(so much )?for watching|subscribe to|subtitles? by|amara\.org|字幕[由by製提]|請不吝|请不吝|點贊|点赞|明鏡|明镜)/i;
-let asr, mt, sticky = null;
+let asr, mt, lite, sticky = null;
 
-async function load({ model, device, base }) {
+async function load({ model, base, lite: l }) {
+  lite = l;
   env.allowLocalModels = false;
-  const v = device === 'webgpu' ? '.asyncify' : '';
   env.backends.onnx.wasm.wasmPaths = {
-    mjs: `${base}ort/ort-wasm-simd-threaded${v}.mjs`, wasm: `${base}ort/ort-wasm-simd-threaded${v}.wasm`,
+    mjs: `${base}ort/ort-wasm-simd-threaded.mjs`, wasm: `${base}ort/ort-wasm-simd-threaded.wasm`,
   };
   env.backends.onnx.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
   const files = {};
@@ -21,12 +21,10 @@ async function load({ model, device, base }) {
     for (const [x, y] of Object.values(files)) { a += x; b += y; }
     postMessage({ type: 'progress', loaded: a, total: b });
   };
-  const gpu = device === 'webgpu';
   asr = await pipeline('automatic-speech-recognition', `onnx-community/whisper-${model}`, {
-    device, progress_callback,
-    dtype: gpu ? { encoder_model: 'fp32', decoder_model_merged: 'q4' } : { encoder_model: 'q8', decoder_model_merged: 'q8' },
+    device: 'wasm', progress_callback, dtype: { encoder_model: 'q8', decoder_model_merged: 'q8' },
   });
-  mt = await pipeline('translation', 'Xenova/opus-mt-en-zh', { device: 'wasm', dtype: 'q8', progress_callback });
+  if (lite) mt = await pipeline('translation', 'Xenova/opus-mt-en-zh', { device: 'wasm', dtype: 'q8', progress_callback });
   await asr(new Float32Array(16000), { language: 'en', max_new_tokens: 4 }); // 暖機
 }
 
@@ -53,7 +51,7 @@ function sentences(chunks, dur) {
     const start = c.timestamp[0] ?? 0, end = Math.min(c.timestamp[1] ?? dur, dur);
     const last = out.at(-1);
     if (last && !/[.?!。？！]["'”’]?$/.test(last.src) && last.src.length < 90 && start - last.end < 1 && end - last.start < 9) {
-      last.src += ' ' + text; last.end = end;
+      last.src += (/[\u3040-\u30ff\u4e00-\u9fff]$/.test(last.src) ? '' : ' ') + text; last.end = end;
     } else out.push({ start, end: Math.max(end, start + 0.4), src: text });
   }
   return out.filter((s) => !(s.src.length < 60 && GHOST.test(s.src)));
@@ -71,14 +69,14 @@ async function run({ audio, lang }) {
   }
   const zh = lang === 'zh' || lang === 'yue';
   const r = await asr(audio, {
-    language: lang, task: zh || lang === 'en' ? 'transcribe' : 'translate', return_timestamps: true,
+    language: lang, task: !lite || zh || lang === 'en' ? 'transcribe' : 'translate', return_timestamps: true,
     no_repeat_ngram_size: 5, max_new_tokens: 220,
   });
   const cues = sentences(r.chunks ?? [{ text: r.text, timestamp: [0, dur] }], dur);
   for (const c of cues) {
     if (zh) c.text = toTW(c.src);
-    else {
-      const [o] = await mt(c.src, { max_new_tokens: 128, no_repeat_ngram_size: 4 });
+    else if (lite) {
+      const [o] = await mt(c.src, { max_new_tokens: 128 });
       c.text = toTW(o.translation_text).replace(/,/g, '，').replace(/\?/g, '？').replace(/!/g, '！').trim() || c.src;
     }
   }

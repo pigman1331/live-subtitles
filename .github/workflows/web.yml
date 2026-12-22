@@ -26,6 +26,7 @@ jobs:
             ffmpeg -v error -y -f lavfi -i testsrc=s=640x360:r=10 -i t/$f.wav -shortest -c:v libvpx -b:v 200k -c:a libopus t/$f.webm; done
           cd web
           for b in chromium webkit; do timeout 900 node test.mjs $b ../out ../t/*.webm || echo "FAILED $b" | tee -a ../out/failed.txt; done
+          MT=lite timeout 300 node test.mjs webkit ../out ../t/jfk.webm || echo "FAILED lite" | tee -a ../out/failed.txt
           test ! -f ../out/failed.txt
       - uses: actions/upload-artifact@v4
         if: always()

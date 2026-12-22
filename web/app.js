@@ -1,4 +1,9 @@
 import { Input, BlobSource, ALL_FORMATS, AudioBufferSink } from 'mediabunny';
+import { Wllama } from '@wllama/wllama';
+import * as OpenCC from 'opencc-js/cn2t';
+
+const toTW = OpenCC.Converter({ from: 'cn', to: 'twp' });
+const LLM = 'https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/resolve/main/Hy-MT2-1.8B-Q4_K_M.gguf';
 
 const $ = (id) => document.getElementById(id);
 const SR = 16000;
@@ -14,44 +19,41 @@ const store = {
 let worker, readyFor = '', loading = null, seq = 0;
 const waiting = new Map();
 
-async function hasGPU() {
-  try { return !!(await navigator.gpu?.requestAdapter()); } catch { return false; }
-}
+let llm = null, untested = false;
 
 function ensureEngine() {
-  const model = $('model').value;
-  if (readyFor === model) return Promise.resolve();
+  const model = $('model').value, lite = $('mt').value === 'lite', key = `${model}/${lite}`;
+  if (readyFor === key) return Promise.resolve();
   if (loading) return loading;
   loading = (async () => {
-    worker?.terminate();
     readyFor = '';
-    const gpu = !iOS && !store.get('nogpu') && await hasGPU();
-    // 載入途中被系統砍掉的話，下次開啟會改用較小的模型
-    store.set('loading', model);
+    // 載入或第一次翻譯時被系統砍掉（記憶體不足）的話，下次開啟會自動改用輕巧版
+    store.set('loading', lite ? model : 'llm');
+    untested = true;
     navigator.storage?.persist?.().catch(() => {});
-    try { await start(model, gpu ? 'webgpu' : 'wasm'); }
-    catch (e) {
-      if (!gpu) throw e;
-      store.set('nogpu', '1');
-      await start(model, 'wasm');
-    }
-    readyFor = model;
-    store.set('loading', '');
-  })().finally(() => { loading = null; $('progress').hidden = true; });
+    if (lite) { await llm?.exit().catch(() => {}); llm = null; }
+    await startWorker(model, lite);
+    if (!lite && !llm) await startLLM();
+    readyFor = key;
+  })().catch((e) => { store.set('loading', ''); throw e; })
+    .finally(() => { loading = null; $('progress').hidden = true; });
   return loading;
 }
 
-function start(model, device) {
+function progress(what, loaded, total) {
+  $('progress').hidden = false;
+  $('bar').value = loaded / total;
+  say(`下載${what} ${(loaded / 1e6).toFixed(0)}／${(total / 1e6).toFixed(0)} MB，只需一次，之後不用網路`);
+}
+
+function startWorker(model, lite) {
   worker?.terminate();
   worker = new Worker('worker.js', { type: 'module' });
   return new Promise((ok, bad) => {
     worker.onerror = (e) => bad(new Error(e.message || '引擎無法啟動'));
     worker.onmessage = ({ data }) => {
-      if (data.type === 'progress') {
-        $('progress').hidden = false;
-        $('bar').value = data.loaded / data.total;
-        say(`下載模型 ${(data.loaded / 1e6).toFixed(0)} MB（只需一次，之後不用網路）`);
-      } else if (data.type === 'ready') { document.documentElement.dataset.engine = device; ok(); }
+      if (data.type === 'progress') progress('辨識模型', data.loaded, data.total);
+      else if (data.type === 'ready') ok();
       else if (data.type === 'error' && data.stage === 'load') bad(new Error(data.message));
       else if (waiting.has(data.id)) {
         const [y, n] = waiting.get(data.id);
@@ -60,16 +62,63 @@ function start(model, device) {
       }
     };
     say('載入模型…');
-    worker.postMessage({ type: 'load', model, device, base: new URL('./', location.href).href });
+    worker.postMessage({ type: 'load', model, lite, base: new URL('./', location.href).href });
   });
 }
 
-function recognise(audio) {
-  return new Promise((ok, bad) => {
+async function startLLM() {
+  const url = (p) => new URL(p, location.href).href;
+  const w = new Wllama({ default: url('llm/main.wasm') }, { allowOffline: true, suppressNativeLog: true });
+  w.setCompat({ wasm: url('llm/compat.wasm') });
+  const opt = {
+    n_ctx: 1024, n_parallel: 1, n_gpu_layers: 0,
+    n_threads: self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1,
+  };
+  const progressCallback = ({ loaded, total }) => {
+    if (loaded < total) progress('翻譯模型', loaded, total); else { $('progress').hidden = true; say('載入翻譯模型…'); }
+  };
+  try { await w.loadModelFromUrl(LLM, { ...opt, progressCallback }); }
+  catch (e) {
+    if (!/quota|space/i.test(String(e?.name) + e?.message)) throw e;
+    // 瀏覽器不給存這麼大的檔案：這次先放在記憶體
+    const r = await fetch(LLM), total = +r.headers.get('content-length'), parts = [];
+    let loaded = 0;
+    for (const rd = r.body.getReader(); ;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      parts.push(new Blob([value])); loaded += value.length;
+      progressCallback({ loaded, total });
+    }
+    await w.loadModel([new Blob(parts)], opt);
+  }
+  llm = w;
+}
+
+async function translate(text, before) {
+  const ask = async (prompt) => {
+    const r = await llm.createChatCompletion({ messages: [{ role: 'user', content: prompt }], temperature: 0, max_tokens: 160 });
+    return r.choices[0].message.content.trim().replace(/\s*\n+\s*/g, ' ');
+  };
+  let out = before ? await ask(`${before}\n参考上面的信息，把下面的文本翻译成繁体中文，注意不需要翻译上文，也不要额外解释：\n${text}`) : '';
+  if (!out || out.length > 3 * text.length + 40) out = await ask(`将以下文本翻译为繁体中文，注意只需要输出翻译后的结果，不要额外解释：\n\n${text}`);
+  return toTW(out) || text;
+}
+
+// 辨識一段聲音，每翻好一句就交出去
+async function process(audio, before, onCue, alive) {
+  const r = await new Promise((ok, bad) => {
     const id = ++seq;
     waiting.set(id, [ok, bad]);
     worker.postMessage({ type: 'run', id, audio, lang: $('lang').value || null }, [audio.buffer]);
   });
+  for (const c of r.cues) {
+    if (!alive()) return;
+    c.text ??= await translate(c.src, before);
+    if (!alive()) return;
+    before = c.src;
+    onCue(c);
+  }
+  if (untested && r.cues.length) { untested = false; store.set('loading', ''); }
 }
 
 function say(t, bad = false) { $('status').textContent = t; $('status').classList.toggle('bad', bad); }
@@ -186,11 +235,15 @@ async function pump(me) {
     }
     if (!holding) say(`翻譯中 ${clock(from)}／${clock(duration)}`);
     if (rms(x) > 0.002) {
-      const r = await recognise(x);
+      const prev = cues.findLast((c) => c.end <= from + 0.5 && c.end > from - 10)?.src;
+      await process(x, prev, (c) => {
+        cues.push({ ...c, start: c.start + from, end: c.end + from });
+        cues.sort((a, b) => a.start - b.start);
+        $('srt').disabled = false;
+        cover(from, from + Math.min(c.end, len));
+        if (holding && isCovered(video.currentTime + 1)) release(true);
+      }, () => me === job);
       if (me !== job) return;
-      for (const c of r.cues) cues.push({ ...c, start: c.start + from, end: c.end + from });
-      cues.sort((a, b) => a.start - b.start);
-      $('srt').disabled = !cues.length;
     }
     cover(from, from + len);
     if (holding && isCovered(video.currentTime)) release(true);
@@ -312,15 +365,14 @@ async function drain(s) {
   s.busy = true;
   while (live === s && s.queue.length) {
     try {
-      const r = await recognise(await resample(s.queue.shift(), s.ctx.sampleRate));
-      if (live !== s) break;
-      for (const c of r.cues) {
+      await process(await resample(s.queue.shift(), s.ctx.sampleRate), s.last, (c) => {
+        s.last = c.src;
         const li = document.createElement('li');
         paint(li, c);
         $('lines').append(li);
         while ($('lines').children.length > 60) $('lines').firstChild.remove();
         li.scrollIntoView({ block: 'end', behavior: 'smooth' });
-      }
+      }, () => live === s);
     } catch (e) { say(e.message, true); }
   }
   s.busy = false;
@@ -349,9 +401,10 @@ $('winlink').hidden = mobile;
 const crashed = store.get('loading', '');
 if (crashed) {
   store.set('loading', '');
-  if (crashed !== 'tiny') { store.set('model', crashed === 'small' ? 'base' : 'tiny'); say('上次載入時記憶體不足，已改用較小的模型'); }
+  if (crashed === 'llm') { store.set('mt', 'lite'); say('上次記憶體不足，已改用輕巧翻譯。想再試可在下方改回自然'); }
+  else if (crashed !== 'tiny') { store.set('model', crashed === 'small' ? 'base' : 'tiny'); say('上次記憶體不足，已改用較小的辨識模型'); }
 }
-for (const [id, d] of [['lang', ''], ['model', 'base'], ['fs', '24']]) {
+for (const [id, d] of [['lang', ''], ['model', 'base'], ['mt', 'full'], ['fs', '24']]) {
   $(id).value = store.get(id, d);
   $(id).addEventListener('input', () => { store.set(id, $(id).value); size(); });
 }
