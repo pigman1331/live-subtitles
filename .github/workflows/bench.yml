@@ -1,0 +1,17 @@
+name: bench
+on: { push: { branches: [bench] } }
+jobs:
+  b:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          U=$(gh api "repos/ggml-org/llama.cpp/releases?per_page=30" -q '.[].assets[].browser_download_url' | grep -E 'ubuntu-x64\.(tar\.gz|zip)$' | head -1); echo $U
+          mkdir l; curl -fsSL $U | tar xz -C l; python3 bench/run.py "$(find $PWD/l -name llama-server | head -1)"
+      - run: |
+          cd bench; npm init -y >/dev/null; npm i playwright @wllama/wllama @wllama/wllama-compat >/dev/null; npx playwright install --with-deps chromium webkit > /dev/null 2>&1
+          timeout 900 node w.mjs https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/resolve/main/Hy-MT2-1.8B-Q4_K_M.gguf

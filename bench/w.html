@@ -1,0 +1,9 @@
+<script type=module>
+import {Wllama} from './node_modules/@wllama/wllama/esm/index.js';
+window.go=async(url)=>{const w=new Wllama({default:new URL('node_modules/@wllama/wllama/esm/wasm/wllama.wasm',location).href});
+w.setCompat({wasm:new URL('node_modules/@wllama/wllama-compat/wasm/wllama.wasm',location).href});
+let t=performance.now();const o={};await w.loadModelFromUrl(url,{n_ctx:1024,n_gpu_layers:0,n_threads:4,n_parallel:1});o.load=(performance.now()-t)/1e3;
+o.r=[];for(const s of ["So in college, I was a government major, which means I had to write a lot of papers.","昨日の試合、最後の最後で逆転されちゃったんだよね。","But then came my 90-page senior thesis, a paper you're supposed to spend a year on."]){t=performance.now();
+const r=await w.createChatCompletion({messages:[{role:'user',content:'将以下文本翻译为繁体中文，注意只需要输出翻译后的结果，不要额外解释：\n\n'+s}],temperature:0,max_tokens:100});o.r.push([r.choices[0].message.content,(performance.now()-t)/1e3])}
+return o};window.ok=1
+</script>
