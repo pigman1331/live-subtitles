@@ -32,11 +32,14 @@ jobs:
           [ -f keys/subs.jks ] || keytool -genkeypair -keystore keys/subs.jks -storepass live-subtitles -keypass live-subtitles -alias subs -keyalg RSA -keysize 2048 -validity 20000 -dname "CN=LiveSubtitles"
       - name: 正式版（手機）
         run: |
-          cd android && gradle -q assembleRelease -Pabi=arm64-v8a -Pbuild=${{ github.run_number }} -Pks=$GITHUB_WORKSPACE/keys/subs.jks
+          cd android
+          gradle -q assembleRelease -Pabi=arm64-v8a -PapkBuild=${{ github.run_number }} -Pks=$GITHUB_WORKSPACE/keys/subs.jks
           cp app/build/outputs/apk/release/app-release.apk ../LiveSubtitles-Android.apk; ls -la ../*.apk
       - name: 測試版（模擬器）
         run: |
-          cd android && gradle -q assembleDebug -Pabi=x86_64 && cp app/build/outputs/apk/debug/app-debug.apk ../test.apk
+          cd android
+          gradle -q assembleDebug -Pabi=x86_64
+          cp app/build/outputs/apk/debug/app-debug.apk ../test.apk
           rm -rf app/build app/.cxx; df -h / | tail -1
       - name: 測試音檔
         run: |

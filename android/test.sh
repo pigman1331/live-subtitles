@@ -1,5 +1,5 @@
 P=tw.pigman.subs; D=/sdcard/Android/data/$P/files
-adb install -r test.apk
+adb install -r test.apk || exit 1
 for x in RECORD_AUDIO POST_NOTIFICATIONS; do adb shell pm grant $P android.permission.$x; done
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow
 adb shell appops set $P PROJECT_MEDIA allow

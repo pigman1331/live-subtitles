@@ -11,7 +11,7 @@ android {
         applicationId = "tw.pigman.subs"
         minSdk = 29
         targetSdk = 35
-        versionCode = ((findProperty("build") as String?) ?: "1").toInt()
+        versionCode = ((findProperty("apkBuild") as String?) ?: "1").toInt()
         versionName = "1.$versionCode"
         ndk { abiFilters += abi }
         externalNativeBuild { cmake {
