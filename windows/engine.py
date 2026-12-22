@@ -296,7 +296,9 @@ class Loopback:
         self.sink, self.on_device = sink, on_device
         self.stop_ev = threading.Event()
         self.error = None
-        self.level = 0.0
+        self.level = self.peak = 0.0
+        self.frames = 0      # 診斷用
+        self.errors = []
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
 
@@ -335,6 +337,8 @@ class Loopback:
                         x = x[:, :2].mean(axis=1) if ch > 1 else x[:, 0]
                         self.level = float(np.abs(x).max()) if len(x) else 0.0
                         y = rs.resample_chunk(x)
+                        self.peak = max(self.peak, self.level)
+                        self.frames += len(x)
                         if len(y):
                             self.sink(y)
                     except queue.Empty:
@@ -345,6 +349,7 @@ class Loopback:
                             break  # 重新開啟，順便檢查預設裝置是否換了
             except Exception as e:
                 self.error = str(e)
+                self.errors.append(repr(e))
                 self.stop_ev.wait(2)
             finally:
                 try:

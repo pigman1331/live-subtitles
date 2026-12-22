@@ -405,11 +405,14 @@ def looptest(out, wav):
         pipe.load()
         pipe.start()
         time.sleep(2)
+        t = time.time()
         winsound.PlaySound(wav, winsound.SND_FILENAME)
+        res["play_s"] = round(time.time() - t, 1)
         time.sleep(6)   # 超過 4 秒靜音，順便測重新開啟裝置
-        res["device_error"] = pipe.cap.error
         winsound.PlaySound(wav, winsound.SND_FILENAME)
         time.sleep(4)
+        c = pipe.cap
+        res["cap"] = dict(peak=c.peak, frames=c.frames, errors=c.errors[:5])
         pipe.stop()
         res["lines"] = pipe.lines
         pipe.close()

@@ -289,7 +289,7 @@ const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStar
 $('full').onclick = () => {
   const on = document.body.classList.toggle('cinema');
   $('full').textContent = on ? '離開全螢幕' : '全螢幕';
-  if (on) $('stage').requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen();
+  if (on) $('player').requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen();
 };
 document.addEventListener('fullscreenchange', () => {
   if (!document.fullscreenElement) { document.body.classList.remove('cinema'); $('full').textContent = '全螢幕'; }
@@ -326,7 +326,8 @@ async function startLive(kind) {
     worker.postMessage({ type: 'reset' });
     await s.ctx.audioWorklet.addModule('mic-worklet.js');
     await s.ctx.resume();
-    const tap = new AudioWorkletNode(s.ctx, 'tap', { numberOfOutputs: 0 });
+    const tap = new AudioWorkletNode(s.ctx, 'tap', { outputChannelCount: [1] });
+    tap.connect(s.ctx.destination); // 輸出是靜音，接上才會被持續處理
     s.ctx.createMediaStreamSource(new MediaStream(s.stream.getAudioTracks())).connect(tap);
     tap.port.onmessage = ({ data }) => hear(s, data);
     s.stream.getAudioTracks()[0].onended = () => { if (live === s) { stopLive(); say('收音已停止'); } };
