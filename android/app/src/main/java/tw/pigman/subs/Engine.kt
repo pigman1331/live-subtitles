@@ -12,7 +12,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import kotlin.concurrent.thread
 
 const val RATE = 16000
-val LANGS = listOf("" to "自動判斷（中英日韓粵）", "en" to "英文", "ja" to "日文", "ko" to "韓文", "zh" to "中文", "fr" to "法文",
+val LANGS = listOf("" to "自動（中英日韓）", "en" to "英文", "ja" to "日文", "ko" to "韓文", "zh" to "中文", "fr" to "法文",
     "de" to "德文", "es" to "西班牙文", "th" to "泰文", "vi" to "越南文", "it" to "義大利文", "pt" to "葡萄牙文", "ru" to "俄文", "id" to "印尼文")
 
 /** SenseVoice 只懂中英日韓粵，但快很多；其他語言用 Whisper。 */

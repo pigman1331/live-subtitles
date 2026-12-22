@@ -4,7 +4,7 @@ for x in RECORD_AUDIO POST_NOTIFICATIONS; do adb shell pm grant $P android.permi
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow
 adb shell appops set $P PROJECT_MEDIA allow
 adb shell mkdir -p $D
-for f in jfk.raw ja.raw ted.wav; do adb push $f $D/ > /dev/null; done
+for f in jfk.raw ja.raw fr.raw ted.wav; do adb push $f $D/ > /dev/null; done
 adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 5; adb exec-out screencap -p > home.png
 adb shell am force-stop $P; adb logcat -c
 adb shell am start -n $P/.MainActivity --es test file
@@ -17,4 +17,4 @@ for i in 1 2 3 4; do adb exec-out screencap -p > live$i.png; sleep 3; done
 sleep 20
 adb logcat -d | grep -E "SUBS|FATAL|Fatal signal|AndroidRuntime|DEBUG  *:" | tail -100 | tee subs.log
 echo "==== mem"; adb shell dumpsys meminfo $P | grep -E "TOTAL" | head -2
-grep -q "FILE .*ms" subs.log && grep -q "LIVE .*ms" subs.log
+grep -q "FILE .*ms" subs.log && grep -q "FILEFR .*ms" subs.log && grep -q "LIVE .*ms" subs.log

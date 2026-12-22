@@ -37,6 +37,7 @@ Java_tw_pigman_subs_Mt_load(JNIEnv * env, jobject, jstring path, jint threads) {
     auto * m = new MT;
     auto mp = llama_model_default_params();
     mp.n_gpu_layers = 0;
+    mp.load_mode = LLAMA_LOAD_MODE_NONE;   // 權重載入時會重排成快速格式；不用 mmap 才不會在記憶體裡放兩份
     m->model = llama_model_load_from_file(p, mp);
     env->ReleaseStringUTFChars(path, p);
     if (!m->model) { delete m; return 0; }

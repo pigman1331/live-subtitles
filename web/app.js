@@ -398,6 +398,7 @@ $('tab').onclick = () => startLive('tab');
 $('back').onclick = () => { ++job; stopLive(); video.pause(); release(); document.body.classList.remove('cinema'); show('home'); say(''); };
 if (!mobile && navigator.mediaDevices?.getDisplayMedia) $('tab').hidden = false;
 $('winlink').hidden = mobile;
+$('droidlink').hidden = !/Android/.test(navigator.userAgent);
 
 const crashed = store.get('loading', '');
 if (crashed) {

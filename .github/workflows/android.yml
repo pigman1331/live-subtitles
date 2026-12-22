@@ -45,8 +45,8 @@ jobs:
         run: |
           B=https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/main
           sudo apt-get install -yq ffmpeg > /dev/null || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg > /dev/null)
-          for f in jfk ted_60 japanese-audio; do curl -fsSL -o $f.wav $B/$f.wav; done
-          ffmpeg -v error -i jfk.wav -ac 1 -ar 16000 -f s16le jfk.raw; ffmpeg -v error -i japanese-audio.wav -ac 1 -ar 16000 -f s16le ja.raw
+          for f in jfk ted_60 japanese-audio french-audio; do curl -fsSL -o $f.wav $B/$f.wav; done
+          ffmpeg -v error -i jfk.wav -ac 1 -ar 16000 -f s16le jfk.raw; ffmpeg -v error -i japanese-audio.wav -ac 1 -ar 16000 -f s16le ja.raw; ffmpeg -v error -i french-audio.wav -ac 1 -ar 16000 -f s16le fr.raw
           ffmpeg -v error -i ted_60.wav -ar 48000 -ac 2 ted.wav
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
       - name: 在模擬器實測
