@@ -396,6 +396,31 @@ def selftest(wavs, out):
     os._exit(1 if "error" in res else 0)
 
 
+def looptest(out, wav):
+    """真的從喇叭播放，再用錄系統聲音的方式抓回來辨識。"""
+    import winsound
+    log, res = [], {}
+    try:
+        pipe = engine.Pipeline(dict(DEFAULT), lambda k, x: log.append(f"{k}: {x}") if k != "progress" else None)
+        pipe.load()
+        pipe.start()
+        time.sleep(2)
+        winsound.PlaySound(wav, winsound.SND_FILENAME)
+        time.sleep(6)   # 超過 4 秒靜音，順便測重新開啟裝置
+        res["device_error"] = pipe.cap.error
+        winsound.PlaySound(wav, winsound.SND_FILENAME)
+        time.sleep(4)
+        pipe.stop()
+        res["lines"] = pipe.lines
+        pipe.close()
+    except Exception:
+        res["error"] = traceback.format_exc()
+    res["log"] = log
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump(res, f, ensure_ascii=False, indent=1)
+    os._exit(0 if len(res.get("lines", [])) >= 2 else 1)
+
+
 def shots(folder):
     """輸出介面截圖供檢查。"""
     app = QApplication.instance()
@@ -414,6 +439,8 @@ def main():
     if "--selftest" in sys.argv:
         i = sys.argv.index("--selftest")
         selftest(sys.argv[i + 2:], sys.argv[i + 1])
+    if "--looptest" in sys.argv:
+        looptest(*sys.argv[-2:])
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
     if "--shots" in sys.argv:

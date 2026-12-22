@@ -7,13 +7,19 @@ const srv = http.createServer((q, r) => {
   let p = path.join('../docs', decodeURIComponent(q.url.split('?')[0])); if (p.endsWith('/')) p += 'index.html';
   fs.readFile(p, (e, d) => e ? r.writeHead(404).end() : r.writeHead(200, { 'content-type': types[p.split('.').pop()] || 'application/octet-stream' }).end(d));
 }).listen(8123);
-const ctx = await pw[name].launchPersistentContext(`/tmp/p-${name}`, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, ...(name === 'webkit' ? { userAgent: pw.devices['iPhone 15'].userAgent } : {}) });
+const ctx = await pw[name].launchPersistentContext(`/tmp/p-${name}`, { ...(process.env.MIC ? { permissions: ['microphone'], args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${process.env.MIC}`] } : {}), viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, ...(name === 'webkit' ? { userAgent: pw.devices['iPhone 15'].userAgent } : {}) });
 const page = await ctx.newPage(); const log = [];
 page.on('console', (m) => log.push(m.text())); page.on('pageerror', (e) => log.push('PAGEERROR ' + e.message));
 await page.goto('http://localhost:8123/'); await page.waitForTimeout(3000);
 if (process.env.MT) await page.selectOption('#mt', process.env.MT);
 const res = { isolated: await page.evaluate(() => crossOriginIsolated) };
 await page.screenshot({ path: `${out}/${name}-home.png` });
+if (process.env.MIC) {
+  await page.click('#mic');
+  await page.waitForFunction(() => document.querySelectorAll('#lines li').length >= 3, null, { timeout: 240000 }).catch((e) => log.push(String(e)));
+  res.mic = { status: await page.textContent('#status'), srt: await page.locator('#lines li').allTextContents() };
+  if (!res.mic.srt.length) delete res.mic.srt;
+}
 for (const c of clips) {
   const t = Date.now();
   await page.setInputFiles('#file', c);

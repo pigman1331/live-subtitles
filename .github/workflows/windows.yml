@@ -33,6 +33,7 @@ jobs:
           cp "$d"/llama-server*.exe "$d"/*.dll llama/
           ls -la llama
       - run: cd windows && pyinstaller -y live-subtitles.spec
+      - uses: LABSN/sound-ci-helpers@v1
       - name: 用打包後的程式實測
         run: |
           B=https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/main
@@ -41,6 +42,9 @@ jobs:
           ./windows/dist/LiveSubtitles/LiveSubtitles.exe --selftest out/result.json t/*.wav && code=0 || code=$?
           cat out/result.json; tail -30 "$LOCALAPPDATA/LiveSubtitles/llama.log" || true
           ./windows/dist/LiveSubtitles/LiveSubtitles.exe --shots out || true
+          python -c "import av,wave;c=av.open('t/jfk.wav');r=av.AudioResampler('s16','stereo',48000);d=b''.join(bytes(f.to_ndarray().tobytes()) for p in c.decode(audio=0) for f in r.resample(p));w=wave.open('t/play.wav','wb');w.setnchannels(2);w.setsampwidth(2);w.setframerate(48000);w.writeframes(d);w.close()"
+          ./windows/dist/LiveSubtitles/LiveSubtitles.exe --looptest out/loop.json t/play.wav || code=1
+          echo LOOPTEST; cat out/loop.json
           ls out
           exit $code
       - uses: actions/upload-artifact@v4

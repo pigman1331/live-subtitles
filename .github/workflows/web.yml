@@ -27,6 +27,8 @@ jobs:
           cd web
           for b in chromium webkit; do timeout 900 node test.mjs $b ../out ../t/*.webm || echo "FAILED $b" | tee -a ../out/failed.txt; done
           MT=lite timeout 300 node test.mjs webkit ../out ../t/jfk.webm || echo "FAILED lite" | tee -a ../out/failed.txt
+          ffmpeg -v error -y -i ../t/ted_60.wav -ar 48000 -ac 1 ../t/mic.wav
+          MIC=$PWD/../t/mic.wav timeout 400 node test.mjs chromium ../out || echo "FAILED mic" | tee -a ../out/failed.txt
           test ! -f ../out/failed.txt
       - uses: actions/upload-artifact@v4
         if: always()
