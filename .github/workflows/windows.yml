@@ -38,7 +38,7 @@ jobs:
           B=https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/main
           mkdir -p t out
           for f in jfk.wav ted_60.wav japanese-audio.wav french-audio.wav; do curl -fsSL -o t/$f $B/$f || { echo "missing $f"; rm -f t/$f; }; done
-          ./windows/dist/LiveSubtitles/LiveSubtitles.exe --selftest out/result.json t/*.wav; code=$?
+          ./windows/dist/LiveSubtitles/LiveSubtitles.exe --selftest out/result.json t/*.wav && code=0 || code=$?
           cat out/result.json; tail -30 "$LOCALAPPDATA/LiveSubtitles/llama.log" || true
           ./windows/dist/LiveSubtitles/LiveSubtitles.exe --shots out || true
           ls out
