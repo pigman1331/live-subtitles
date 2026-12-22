@@ -1,5 +1,5 @@
 """離線字幕引擎：系統聲音 → 斷句 → 語音辨識 → 翻譯。不含任何介面。"""
-import atexit, ctypes, json, os, queue, re, socket, subprocess, sys, threading, time
+import atexit, ctypes, os, queue, re, secrets, socket, subprocess, sys, threading, time
 from pathlib import Path
 
 import numpy as np
@@ -225,6 +225,9 @@ class Translator:
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]
+        # 只有本程式能呼叫翻譯引擎，其他程式或網頁不行
+        key = secrets.token_hex(16)
+        self.http.headers["Authorization"] = f"Bearer {key}"
         exe = APP_DIR / "llama" / "llama-server.exe"
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         threads = max(2, min(8, (os.cpu_count() or 4) // 2))
@@ -233,6 +236,7 @@ class Translator:
                 [str(exe), "-m", str(self.gguf), "--host", "127.0.0.1", "--port", str(self.port), "--jinja",
                  "-c", "2048", "-np", "1", "-ngl", str(ngl), "-t", str(threads)],
                 stdout=logf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=str(exe.parent),
+                env={**os.environ, "LLAMA_API_KEY": key},
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if os.name == "nt":
             self._k, self._job = _job_object()

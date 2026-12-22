@@ -5,3 +5,4 @@ opencc-python-reimplemented==0.1.7
 soxr>=0.5
 numpy
 requests
+av>=14,<16
