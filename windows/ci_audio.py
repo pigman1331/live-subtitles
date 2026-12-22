@@ -33,3 +33,26 @@ for i in sorted(cands):
             print("REC", i, x["name"], dt.__name__, "peak", round(peak[0], 4))
         except Exception as e:
             print("REC", i, x["name"], "ERR", e)
+import soundcard as sc
+sp = sc.default_speaker()
+mic = sc.get_microphone(sp.id, include_loopback=True)
+got = [0.0]
+def rec():
+    with mic.recorder(samplerate=48000) as r:
+        for _ in range(100):
+            got[0] = max(got[0], float(np.abs(r.record(numframes=4800)).max()))
+t = threading.Thread(target=rec); t.start(); time.sleep(.5)
+winsound.PlaySound(wav, winsound.SND_FILENAME); t.join()
+print("REC soundcard loopback peak", round(got[0], 4))
+# 同一支程式用不同 API 播放
+x = p.get_device_info_by_index(lb["index"])
+out = p.get_default_output_device_info()
+wo = p.get_host_api_info_by_type(pa.paWASAPI)["defaultOutputDevice"]
+peak = [0.0]
+def cb2(data, *_):
+    peak[0] = max(peak[0], float(np.abs(np.frombuffer(data, np.int16).astype(int)).max()) / 32768)
+    return None, pa.paContinue
+s = p.open(format=pa.paInt16, channels=2, rate=48000, input=True, input_device_index=lb["index"], stream_callback=cb2)
+o = p.open(format=pa.paInt16, channels=2, rate=48000, output=True, output_device_index=wo)
+o.write(d.tobytes()); o.close(); s.close()
+print("REC wasapi-play loopback peak", round(peak[0], 4))
