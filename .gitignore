@@ -5,3 +5,8 @@ windows/build/
 windows/dist/
 *.zip
 docs/
+android/llama.cpp/
+android/app/libs/
+android/app/src/main/assets/
+*.apk
+keys/
