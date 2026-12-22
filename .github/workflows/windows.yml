@@ -51,12 +51,8 @@ jobs:
           cat out/result.json; tail -30 "$LOCALAPPDATA/LiveSubtitles/llama.log" || true
           ./windows/dist/LiveSubtitles/LiveSubtitles.exe --shots out || true
           python -c "import av,wave;c=av.open('t/jfk.wav');r=av.AudioResampler('s16','stereo',48000);d=b''.join(bytes(f.to_ndarray().tobytes()) for p in c.decode(audio=0) for f in r.resample(p));w=wave.open('t/play.wav','wb');w.setnchannels(2);w.setsampwidth(2);w.setframerate(48000);w.writeframes(d);w.close()"
-          pip install -q pycaw soundcard && python windows/ci_audio.py t/play.wav || true
           ./windows/dist/LiveSubtitles/LiveSubtitles.exe --looptest out/loop.json t/play.wav || code=1
           echo LOOPTEST; cat out/loop.json
-          G=$(cygpath -w "$(find "$LOCALAPPDATA/LiveSubtitles/models" -name '*.gguf' | head -1)")
-          ./windows/llama/llama-server.exe -m "$G" --port 8077 --jinja -c 512 > srv.log 2>&1 & sleep 15
-          echo "TEMPLATE $(curl -s http://127.0.0.1:8077/apply-template -d '{"messages":[{"role":"user","content":"QQQ"}]}')"; echo "TOK $(curl -s http://127.0.0.1:8077/tokenize -d '{"content":"QQQ","add_special":true,"with_pieces":true}')"; kill %1 || true
           ls out
           exit $code
       - uses: actions/upload-artifact@v4

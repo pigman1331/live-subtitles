@@ -306,6 +306,19 @@ class Loopback:
         self.stop_ev.set()
         self.thread.join(5)
 
+    @staticmethod
+    def _pick(p):
+        dev = p.get_default_wasapi_loopback()
+        # VB-CABLE 虛擬喇叭錄不到系統聲音，要改從它的另一端 CABLE Output 收
+        m = re.search(r"\(VB-Audio[^)]*\)", dev["name"])
+        if m:
+            for i in range(p.get_device_count()):
+                d = p.get_device_info_by_index(i)
+                if (d["hostApi"] == dev["hostApi"] and d["maxInputChannels"] and m[0] in d["name"]
+                        and not d.get("isLoopbackDevice")):
+                    return d
+        return dev
+
     def _run(self):
         import pyaudiowpatch as pa
         import soxr
@@ -314,7 +327,7 @@ class Loopback:
             p, stream = pa.PyAudio(), None
             q = queue.Queue()
             try:
-                dev = p.get_default_wasapi_loopback()
+                dev = self._pick(p)
                 rate, ch = int(dev["defaultSampleRate"]), dev["maxInputChannels"]
 
                 def cb(data, frames, info, status):
