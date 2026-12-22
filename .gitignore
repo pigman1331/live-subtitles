@@ -4,3 +4,4 @@ windows/llama/
 windows/build/
 windows/dist/
 *.zip
+docs/

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>即時字幕</title>
+<meta name="theme-color" content="#171C23">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><button id="back" class="plain" hidden>返回</button><h1>即時字幕</h1></header>
+<main>
+  <section id="home">
+    <label class="big primary">選影片加字幕<small>相簿、下載或檔案裡的影片，字幕對準聲音</small>
+      <input id="file" type="file" accept="video/*,audio/*,.mkv,.mp4,.mov,.webm"></label>
+    <button id="mic" class="big">用麥克風聽<small>電視、電腦或別支手機在播，這裡顯示字幕</small></button>
+    <button id="tab" class="big" hidden>聽瀏覽器分頁<small>YouTube 等網頁影片，分享時勾選音訊</small></button>
+    <p id="winlink"><a href="https://github.com/pigman1331/live-subtitles/releases/latest">下載 Windows 版</a>，字幕可直接浮在任何影片上</p>
+  </section>
+  <section id="player" hidden>
+    <div id="stage">
+      <video id="video" playsinline controls controlslist="nofullscreen" disablepictureinpicture></video>
+      <div id="cue" class="cue" aria-live="off"></div>
+      <button id="hold" hidden>字幕準備中，好了自動播放<small>點這裡直接播放</small></button>
+    </div>
+    <div class="row"><button id="full">全螢幕</button><button id="srt" disabled>存字幕檔</button></div>
+  </section>
+  <section id="live" hidden>
+    <div class="meter"><i id="level"></i></div>
+    <ol id="lines"></ol>
+  </section>
+  <div id="progress" hidden><progress id="bar" max="1" value="0"></progress></div>
+  <p id="status" role="status"></p>
+  <section id="opts">
+    <label>影片語言<select id="lang"><option value="">自動判斷</option><option value="en">英文</option><option value="ja">日文</option><option value="ko">韓文</option><option value="zh">中文</option><option value="fr">法文</option><option value="de">德文</option><option value="es">西班牙文</option><option value="th">泰文</option><option value="vi">越南文</option><option value="it">義大利文</option><option value="pt">葡萄牙文</option><option value="ru">俄文</option></select></label>
+    <label>辨識品質<select id="model"><option value="tiny">最快</option><option value="base">標準</option><option value="small">精準（較慢）</option></select></label>
+    <label>字幕大小<input id="fs" type="range" min="16" max="44"></label>
+    <label>顯示原文<input id="orig" type="checkbox"></label>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

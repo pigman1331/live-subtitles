@@ -1,0 +1,39 @@
+name: web-test
+on:
+  push:
+    paths: ["web/**", ".github/workflows/web.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg fonts-noto-cjk > /dev/null
+      - run: cd web && npm ci && npm run build && npx playwright install --with-deps chromium webkit
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: docs }
+      - run: |
+          B=https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/main
+          mkdir -p t out
+          for f in jfk ted_60 japanese-audio; do curl -fsSL -o t/$f.wav $B/$f.wav || continue
+            ffmpeg -v error -y -f lavfi -i testsrc=s=640x360:r=10 -i t/$f.wav -shortest -c:v libvpx -b:v 200k -c:a libopus t/$f.webm; done
+          cd web
+          for b in chromium webkit; do timeout 900 node test.mjs $b ../out ../t/*.webm || echo "FAILED $b" | tee -a ../out/failed.txt; done
+          test ! -f ../out/failed.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: out, path: out }
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
